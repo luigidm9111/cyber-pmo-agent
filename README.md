@@ -1,6 +1,6 @@
 # cyber-pmo-agent
 
-![python](https://img.shields.io/badge/python-3.9%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib%20only-green) ![tests](https://img.shields.io/badge/tests-18%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![python](https://img.shields.io/badge/python-3.9%2B-blue) ![copilot-studio](https://img.shields.io/badge/Microsoft-Copilot%20Studio-5B5FC7) ![power-automate](https://img.shields.io/badge/Power%20Automate-4%20Flows-0F6CBD) ![deps](https://img.shields.io/badge/dependencies-stdlib%20only-green) ![tests](https://img.shields.io/badge/tests-18%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **Lingua / Language:** [Italiano](#italiano) · [English](#english)
 
@@ -9,225 +9,188 @@
 # Italiano
 
 ## Indice
-1. [Problema risolto](#problema-risolto) · 2. [A chi serve](#a-chi-serve) · 3. [Architettura](#architettura) · 4. [Installazione](#installazione) · 5. [Uso](#uso) · 6. [Esempi e screenshot](#esempi-e-screenshot) · 7. [Integrazione Copilot Studio](#integrazione-copilot-studio) · 8. [Estensioni proposte](#estensioni-proposte) · 9. [Sicurezza, dry-run e verifica](#sicurezza-dry-run-e-verifica) · 10. [Cosa dimostra](#cosa-dimostra) · 11. [Struttura repo](#struttura-repo) · 12. [Fonti pubbliche e disclaimer](#fonti-pubbliche-e-disclaimer) · 13. [Licenza](#licenza) · 14. [Contatti](#contatti)
+1. [Cos'è e problema risolto](#cosè-e-problema-risolto) · 2. [Schermate: Chatbot Copilot Studio e Power Automate](#schermate-chatbot-copilot-studio-e-power-automate) · 3. [Architettura Mind, Arm & Data](#architettura-mind-arm--data) · 4. [Parent / Child e 4 flussi Power Automate](#parent--child-e-4-flussi-power-automate) · 5. [Integrazione Copilot Studio](#integrazione-copilot-studio) · 6. [Motore Python / CLI (bridge generico)](#motore-python--cli-bridge-generico) · 7. [Sicurezza, dry-run e Never Trust, Verify](#sicurezza-dry-run-e-never-trust-verify) · 8. [Estensioni proposte](#estensioni-proposte) · 9. [Struttura repo](#struttura-repo) · 10. [Fonti pubbliche e disclaimer](#fonti-pubbliche-e-disclaimer) · 11. [Licenza](#licenza) · 12. [Contatti](#contatti)
 
-## Problema risolto
-Nei team di sicurezza e PMO tecnico l'allineamento delle issue su Jira avviene spesso a mano: ticket senza descrizione aggiornata, scadenze superate o imminenti non segnalate, blocchi (`waiting for` / dipendenze) poco visibili e aggiornamenti di stato richiesti inseguendo le persone via chat o email. `cyber-pmo-agent` automatizza in modo deterministico il controllo di scadenze, ritardi, blocchi e inattività su snapshot JSON/CSV o tramite Jira Cloud REST API v3, produce digest e solleciti pronti con protezione anti-duplicato e separa la proposta (**dry-run** di default) dalla scrittura effettiva verificata tramite rilettura (**Never Trust, Verify**).
+## Cos'è e problema risolto
+`cyber-pmo-agent` nasce come **chatbot aziendale in Microsoft Copilot Studio + Power Automate** (utilizzabile via Microsoft Teams e Microsoft 365 Copilot) per supportare Cyber Security Architect, PM e CISO nell'allineamento continuo del backlog Jira.
 
-## A chi serve
-* **Cyber / Technical PMO e Team Lead**: per generare digest periodici e bozze di sollecito senza interventi ripetitivi.
-* **Security Architect e CISO**: per ottenere visibilità immediata su attività scadute, bloccate o prossime alla scadenza.
-* **Sviluppatori di agenti Copilot Studio**: per collegare un agente conversazionale (pattern **Parent / Child**) a un motore deterministico e auditabile via HTTP.
+Nei team tecnici l'allineamento delle attività avviene spesso a mano: ticket con descrizioni vuote o obsolete, scadenze superate non intercettate, blocchi (`waiting for` / dipendenze) poco visibili e aggiornamenti rincorsi via chat o email. Con questo approccio:
+* **L'utente parla in linguaggio naturale** con l'agente (*"Quali attività sono in ritardo o bloccate?"*, *"Aggiorniamo Jira SEC-102"*, *"Aggiorniamo il backlog"*).
+* **L'agente incrocia Jira con il contesto M365** (Outlook -> Teams -> SharePoint), calcola il delta e propone descrizioni, timeline cronologiche e solleciti con marker anti-duplicato.
+* **Nessuna scrittura cieca**: ogni modifica passa da conferma inline (singola issue) o da **Adaptive Card editabile su Teams** (batch), seguita da rilettura di verifica (**Never Trust, Verify**).
+* **Motore Python stdlib riutilizzabile**: il repository accompagna il blueprint conversazionale con un bridge deterministico offline/REST (`/health`, `/digest`, `/overdue`) privo di dipendenze esterne.
 
-## Architettura
-Il progetto segue la separazione **Mind, Arm & Data**: un agente conversazionale orchestra le richieste (**Mind**), il motore Python deterministico calcola delta, scadenze, digest ed esegue scritture verificate (**Arm**), mentre gli snapshot JSON/CSV o le API Jira Cloud forniscono i dati (**Data**).
+## Schermate: Chatbot Copilot Studio e Power Automate
+
+> **Nota di trasparenza:** le schermate seguenti sono **ricostruzioni pulite e anonimizzate** dei flussi reali progettati nel PoC Copilot Studio / Teams / Power Automate, popolate esclusivamente con i dati sintetici di [`examples/sample_issues.json`](examples/sample_issues.json) (nessun logo aziendale, cliente, utente reale, URL o ID tenant/flow).
+
+### 1. Conversazione in linguaggio naturale — Digest backlog e scadenze
+L'utente chiede in chat lo stato delle attività scadute o bloccate del progetto demo `SEC`; il chatbot restituisce una sintesi strutturata in sola lettura basata sull'output reale del motore (`2` overdue, `1` due soon, `2` blocked, `SEC-104` protetto da anti-duplicato).
+
+![Copilot Chat — Digest backlog](docs/img/01-copilot-chat-digest.png)
+
+### 2. Proposta, Adaptive Card editabile e verifica anti-duplicato
+Per `SEC-104` l'agente riconosce `cyber-pmo-ref: SEC-104` e salta il sollecito ripetuto. Per `SEC-102` presenta una **Adaptive Card editabile su Teams** con campi suggeriti evidenziati in giallo (vs valori correnti in bianco), fingerprint anti-duplicato, attesa `P1D` (24h) e conferma esplicita prima della scrittura + `GET verify`.
+
+![Copilot Chat — Approval Card](docs/img/02-copilot-chat-reminder-approval.png)
+
+### 3. Configurazione Copilot Studio — Architettura Parent / Child
+Schermata di authoring ispirata al PoC: agente **Parent (Orchestrator)** per routing e iterazione sequenziale in-chat e agente **Child (Single-Key Worker, pubblicato ma nascosto)** per l'analisi puntuale della singola issue, con tool Excel/Flow/HTTP, 4 topic deterministici e pannello di test live.
+
+![Copilot Studio — Parent/Child](docs/img/03-copilot-studio-parent-child.png)
+
+### 4. Designer Power Automate — Flusso `single json` e soluzione a 4 flussi
+Il cuore della scrittura controllata: trigger da agente, parsing JSON, branching `single` (conferma inline, skip card) vs `batch` (risposta anticipata `"card sent"` anti-timeout + Adaptive Card `P1D`), scrittura Jira REST v3, gate **`GET verify`** (`verified: true/false`) e child flow di sincronizzazione immediata degli indici Excel.
+
+![Power Automate — Flussi soluzione](docs/img/04-power-automate-flows.png)
+
+## Architettura Mind, Arm & Data
+Il sistema separa nettamente tre livelli:
+* **Mind** (Copilot Studio: **Parent Orchestrator** + **Child Worker**) — conversazione in linguaggio naturale, routing per intento, recupero evidenze M365, generazione JSON delta.
+* **Arm** (Power Automate + motore Python / REST) — Adaptive Card su Teams, chiamate Jira Cloud REST API v3, gate **Never Trust, Verify**, sincronizzazione immediata Excel.
+* **Data** (Jira Cloud + snapshot SharePoint / JSON / CSV) — Jira resta il *system of record*; gli indici Excel (`indexed` / `opened`) o gli snapshot locali forniscono una knowledge base leggibile dall'agente.
 
 ```mermaid
 flowchart LR
-    U[PM / CISO / Architect] --> CS[Copilot Studio Agent\nParent + Child Worker]
-    CS -->|HTTP GET/POST /digest, /overdue| SRV[cyber-pmo-agent serve]
-    IN[Export JSON / CSV] --> ENG[Motore deterministico\nscadenze, blocchi, stallo]
-    JIRA[(Jira Cloud REST API v3)] -->|POST /rest/api/3/search/jql| ENG
-    ENG --> SRV
-    ENG --> REP[Digest / Solleciti / Markdown]
-    ENG -. opzionale, solo sintesi .-> LLM[Layer AI OpenAI-compatibile\n--no-ai default]
-    ENG -->|dry-run| PROP[Proposta + Fingerprint]
-    PROP -->|--apply su --jira| WRITE[PUT issue / POST comment]
-    WRITE --> JIRA
-    JIRA -->|GET read-back verify| WRITE
+    U[PM / CISO / Architect] --> CS["Copilot Studio (Mind)\nParent Orchestrator + Child Worker"]
+    CS -->|single / batch| PA["Power Automate (Arm)\nsingle json + 3 flussi"]
+    CS -->|HTTP /digest, /overdue| SRV["cyber-pmo-agent serve\n(Bridge deterministico)"]
+    PA -->|Adaptive Card P1D| U
+    PA -->|PATCH / POST / PUT + GET verify| JIRA[(Jira Cloud REST API v3)]
+    PA -->|Child flow upsert| XLSX["SharePoint Excel Index\nindexed + opened"]
+    IN[Export JSON / CSV] --> SRV
+    JIRA -->|Nightly export v2| XLSX
 ```
 
-## Installazione
-Solo libreria standard Python (>= 3.9): nessun pacchetto esterno e nessun virtualenv richiesti.
+## Parent / Child e 4 flussi Power Automate
+* **Pattern Parent / Child in-chat**: spostare l'orchestrazione batch dal flusso Power Automate a un sub-agente *connected* riduce i timeout di sessione ed evita consumo extra di crediti di orchestrazione. Il Parent itera le chiavi aperte in sequenza e delega una sola issue alla volta al Child nascosto.
+* **4 flussi nella stessa Solution**:
+  1. **`single json`** *(cuore scrittura)* — gestisce ramo `single` (skip card) o `batch` (Adaptive Card `P1D`), esegue PATCH/POST/PUT e transizioni Jira, esegue `GET verify` confrontando solo i campi proposti e chiama il flusso 2.
+  2. **`update single row`** *(child flow)* — aggiorna in tempo reale riga per chiave su `indexed` e `opened`; se lo stato diventa `Done` o `Canceled`, rimuove la riga da `opened`.
+  3. **`export v2 (full)`** *(schedulato notturno)* — query Jira REST paginata per ricostruire lo storico completo con ADF JSON.
+  4. **`export v2 (active only)`** *(schedulato notturno)* — JQL `status != Done/Canceled` per rigenerare la coda attiva del comando batch.
+
+## Integrazione Copilot Studio
+La cartella [`docs/copilot-studio/`](docs/copilot-studio/README.md) contiene il blueprint generico pronto per l'importazione / adattamento:
+* [`instructions.md`](docs/copilot-studio/instructions.md): istruzioni di sistema per orchestratore **Parent** e worker **Child**.
+* [`topics.md`](docs/copilot-studio/topics.md): 4 percorsi di routing (lookup read-only, conferma inline singola issue, triage bulk asincrono, JSON delta only).
+* [`actions.md`](docs/copilot-studio/actions.md): specifiche azioni HTTP (`/digest`, `/overdue`) e contratto scrittura + `GET` verify.
+* [`conversations.md`](docs/copilot-studio/conversations.md): dialoghi multi-turno su dati sintetici.
+
+## Motore Python / CLI (bridge generico)
+Zero dipendenze esterne (solo libreria standard Python >= 3.9):
 
 ```bash
 git clone <url-del-repo> cyber-pmo-agent && cd cyber-pmo-agent
-export PYTHONPATH=src
-python3 -m cyber_pmo_agent digest examples/sample_issues.json
-```
 
-## Uso
-
-### Comandi su export locale (JSON / CSV, 100% offline)
-```bash
-# Digest sintetico per PM / CISO
+# Analisi offline (digest, reminder anti-duplicato, proposte dry-run)
 PYTHONPATH=src python3 -m cyber_pmo_agent digest examples/sample_issues.json
-
-# Bozze di sollecito (salta automaticamente i ticket con fingerprint gia' presente)
 PYTHONPATH=src python3 -m cyber_pmo_agent reminders examples/sample_issues.json
-
-# Report completo in Markdown o JSON (--no-ai attivo di default)
-PYTHONPATH=src python3 -m cyber_pmo_agent analyze examples/sample_issues.json --format md --output report.md
-PYTHONPATH=src python3 -m cyber_pmo_agent analyze examples/sample_issues.csv --reference-date 2026-10-15 --format json
-
-# Anteprima proposte di aggiornamento (dry-run, nessuna scrittura)
 PYTHONPATH=src python3 -m cyber_pmo_agent propose examples/sample_issues.json
-```
 
-### Modalità Jira Cloud REST API v3
-Richiede solo variabili d'ambiente (Basic Auth con email + API token Atlassian):
-```bash
-export JIRA_BASE_URL="https://your-domain.atlassian.net"
-export JIRA_EMAIL="bot@example.invalid"
-export JIRA_API_TOKEN="<token>"
-
-# Ispeziona campi standard e custom (GET /rest/api/3/field)
-PYTHONPATH=src python3 -m cyber_pmo_agent jira-fields
-
-# Analisi live via POST /rest/api/3/search/jql (sola lettura)
-PYTHONPATH=src python3 -m cyber_pmo_agent analyze --jira --jql "project = SEC AND statusCategory != Done"
-
-# Dry-run delle proposte su Jira (nessuna scrittura senza --apply)
-PYTHONPATH=src python3 -m cyber_pmo_agent propose --jira --jql "project = SEC"
-
-# Applicazione esplicita con rilettura di verifica (GET verify)
-PYTHONPATH=src python3 -m cyber_pmo_agent propose --jira --jql "project = SEC" --apply
-```
-
-### Server HTTP per Copilot Studio (`serve`)
-```bash
+# Server HTTP collegabile a Copilot Studio (/health, /digest, /overdue)
 PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
-# Endpoint disponibili: GET /health, GET|POST /digest, GET|POST /overdue
 ```
 
-### Layer AI opzionale (`--no-ai` default)
-Di default il motore è completamente deterministico (`--no-ai`). Passando `--ai` e configurando `LLM_API_BASE`, `LLM_API_KEY` (e opzionalmente `LLM_MODEL`), viene aggiunta una sintesi esecutiva generata da un endpoint OpenAI-compatibile senza mai alterare severità, date o esiti.
+Modalità live Jira Cloud REST API v3, mapping campi personalizzati (`jira-fields`), layer AI opzionale (`--ai`, default `--no-ai`) e **screenshot tecnici della CLI/test** sono documentati nell'appendice [`docs/cli.md`](docs/cli.md).
 
-## Esempi e screenshot
-Output reale dei comandi eseguiti sui dati sintetici di esempio (`examples/sample_issues.json`):
-
-Digest backlog:
-
-![digest](docs/img/01-digest.png)
-
-Solleciti con protezione anti-duplicato (`cyber-pmo-ref: SEC-104`):
-
-![reminders](docs/img/02-reminders.png)
-
-Risposta JSON dell'endpoint `/overdue` in modalità `serve`:
-
-![server-overdue](docs/img/03-server-overdue.png)
-
-Report Markdown renderizzato:
-
-![report-rendered](docs/img/04-report-rendered.png)
-
-Suite di test (`unittest`):
-
-![tests](docs/img/05-tests.png)
-
-## Integrazione Copilot Studio
-La cartella [`docs/copilot-studio/`](docs/copilot-studio/README.md) raccoglie il blueprint generico per collegare Microsoft Copilot Studio al motore:
-* [`instructions.md`](docs/copilot-studio/instructions.md): istruzioni di sistema per orchestratore **Parent** e worker **Child** per singola issue.
-* [`topics.md`](docs/copilot-studio/topics.md): routing dei topic conversazionali (query read-only, conferma inline su singola issue, triage bulk asincrono).
-* [`actions.md`](docs/copilot-studio/actions.md): azioni HTTP su `/digest` e `/overdue` e schema write + `GET` verify.
-* [`conversations.md`](docs/copilot-studio/conversations.md): esempi di dialogo su dati sintetici.
+## Sicurezza, dry-run e Never Trust, Verify
+* **Dry-run predefinito**: `analyze`, `digest`, `reminders` e `propose` non effettuano alcuna scrittura; via CLI occorre passare esplicitamente `--jira --apply`, via chatbot serve conferma umana inline o clic **Approve** sulla card.
+* **Never Trust, Verify**: nessuna scrittura viene dichiarata riuscita finché un `GET` di rilettura non conferma la corrispondenza dei campi proposti (`verified: true`). In modalità batch il bot risponde `"card sent"`, mai `"updated"`.
+* **Idempotenza anti-duplicato**: ogni commento/sollecito include `cyber-pmo-ref: <KEY>`; se il marker è già presente, l'issue viene saltata (`skipped_duplicate: true`).
+* **Zero segreti nel codice**: credenziali Jira e chiavi LLM opzionali provengono esclusivamente da variabili d'ambiente o connection reference.
 
 ## Estensioni proposte
-Oltre al flusso core (orchestrazione Parent/Child per scadenze su Jira, protezione anti-duplicato, dry-run/conferma e verifica post-scrittura), questo repository include le seguenti **estensioni proposte** di portata contenuta per renderlo subito eseguibile e integrabile in locale:
-* **Server HTTP stdlib `serve`** (`/digest`, `/overdue`, `/health`) per esporre il motore a Copilot Studio senza infrastruttura esterna.
-* **Loader unificato JSON/CSV + snapshot upsert** per eseguire demo e regression test offline senza dipendenze binarie.
-* **Layer AI opzionale (`--ai`, default `--no-ai`)** via API OpenAI-compatibile per sintesi esecutiva separata dalle regole deterministiche.
-* **`field_mapping` configurabile** + comando `jira-fields` per adattare i campi personalizzati (`progress_pct`, `waiting_for`, `due_date`) a qualsiasi istanza Jira Cloud.
-
-## Sicurezza, dry-run e verifica
-* **Dry-run predefinito**: `analyze`, `digest`, `reminders` e `propose` non effettuano alcuna scrittura; le modifiche su Jira avvengono solo passando esplicitamente `--apply` insieme a `--jira`.
-* **Never Trust, Verify**: dopo ogni `PUT /rest/api/3/issue/{key}` o `POST .../comment`, il client rilegge la issue e i commenti tramite `GET` e restituisce `verified: true` solo se tutti i valori attesi coincidono.
-* **Idempotenza**: ogni sollecito include il marker `cyber-pmo-ref: <KEY>`; se già presente nei commenti o nella descrizione, il ticket viene marcato `skipped_duplicate: true`.
-* **Zero segreti nel codice**: token Jira e chiavi LLM vengono letti esclusivamente da variabili d'ambiente.
-
-## Cosa dimostra
-Progettazione di agenti multi-step (Parent/Child), integrazione deterministica con Jira Cloud REST API v3 (incluso parsing/generazione ADF), pattern di sicurezza operativa (dry-run, anti-duplicato, verify-after-write), esposizione HTTP stdlib per Copilot Studio e test unitari offline con mock completi.
+Oltre al flusso core (orchestrazione Parent/Child, Adaptive Card editabile, anti-duplicato e verifica post-scrittura), il repository include:
+* **Server HTTP stdlib `serve`** (`/health`, `/digest`, `/overdue`) per collegare rapidamente Copilot Studio in locale.
+* **Loader unificato JSON/CSV + snapshot upsert** per demo e test offline senza dipendenze esterne.
+* **Layer AI opzionale (`--ai`, default `--no-ai`)** via endpoint OpenAI-compatibile per sintesi esecutiva separata dalle regole deterministiche.
+* **`field_mapping` configurabile + `jira-fields`** per adattare custom field a qualunque istanza Jira Cloud.
 
 ## Struttura repo
 ```text
 src/cyber_pmo_agent/  __init__.py  __main__.py  models.py  loader.py  analyzer.py
                       jira_client.py  llm.py  report.py  server.py  cli.py
 examples/             sample_issues.json  sample_issues.csv
-docs/                 architecture.md  copilot-studio/*.md  img/*.png
+docs/                 architecture.md  cli.md  copilot-studio/*.md  img/*.png
 tests/                test_all.py
 ```
 Esecuzione test: `/usr/bin/python3 -I -m unittest discover -s tests -v`
 
 ## Fonti pubbliche e disclaimer
-* Jira Cloud REST API v3 (Issue search, Fields, Issues, Comments, Basic Auth): https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 * Microsoft Copilot Studio documentation: https://learn.microsoft.com/en-us/microsoft-copilot-studio/
+* Power Automate & Adaptive Cards: https://learn.microsoft.com/en-us/power-automate/
+* Jira Cloud REST API v3: https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 
-**Disclaimer**: progetto personale di portfolio scritto da zero sulla base di documentazione pubblica. Non è affiliato, sponsorizzato né approvato da Atlassian (Jira) o Microsoft (Copilot Studio / Power Automate / Teams). Tutti i dati presenti negli esempi e negli screenshot sono interamente fittizi.
+**Disclaimer**: progetto personale di portfolio scritto da zero sulla base di documentazione pubblica ed esperienza architetturale. Non è affiliato, sponsorizzato né approvato da Microsoft (Copilot Studio / Power Automate / Teams) o Atlassian (Jira). Tutte le schermate, ticket, nomi, tenant e flussi visualizzati sono interamente fittizi e anonimizzati.
 
 ## Licenza
 MIT (vedi [`LICENSE`](LICENSE)).
 
 ## Contatti
-Per maggiori informazioni scrivere via mail.
+Email: [luigidm91@gmail.com](mailto:luigidm91@gmail.com)
 
 ---
 
 # English
 
 ## Table of contents
-1. [Problem solved](#problem-solved) · 2. [Who is it for](#who-is-it-for) · 3. [Architecture](#architecture-1) · 4. [Installation](#installation-1) · 5. [Usage](#usage-1) · 6. [Examples and screenshots](#examples-and-screenshots) · 7. [Copilot Studio integration](#copilot-studio-integration) · 8. [Proposed extensions](#proposed-extensions) · 9. [Safety, dry-run, and verification](#safety-dry-run-and-verification) · 10. [What it demonstrates](#what-it-demonstrates) · 11. [Repo layout](#repo-layout) · 12. [Public sources and disclaimer](#public-sources-and-disclaimer) · 13. [License](#license) · 14. [Contact](#contact)
+1. [Overview & problem solved](#overview--problem-solved) · 2. [Screenshots: Copilot Studio Chatbot & Power Automate](#screenshots-copilot-studio-chatbot--power-automate) · 3. [Mind, Arm & Data Architecture](#mind-arm--data-architecture) · 4. [Parent / Child & 4 Power Automate Flows](#parent--child--4-power-automate-flows) · 5. [Copilot Studio integration](#copilot-studio-integration) · 6. [Python / CLI Engine (generic bridge)](#python--cli-engine-generic-bridge) · 7. [Safety, dry-run & Never Trust, Verify](#safety-dry-run--never-trust-verify) · 8. [Proposed extensions](#proposed-extensions) · 9. [Repo layout](#repo-layout) · 10. [Public sources and disclaimer](#public-sources-and-disclaimer) · 11. [License](#license) · 12. [Contact](#contact)
 
-## Problem solved
-In security and technical PMO teams, Jira hygiene is often manual: descriptions go stale, overdue or upcoming deadlines slip unnoticed, blockers (`waiting for` / dependencies) stay buried, and status updates require chasing owners across chat and email. `cyber-pmo-agent` deterministically evaluates deadlines, staleness, blockers, and missing fields from JSON/CSV snapshots or Jira Cloud REST API v3, drafts digests and duplicate-protected reminders, and keeps proposals strictly **dry-run** by default until `--apply` triggers a verified write (**Never Trust, Verify**).
+## Overview & problem solved
+`cyber-pmo-agent` is designed first and foremost as a **Microsoft Copilot Studio + Power Automate chatbot** (accessible via Microsoft Teams and Microsoft 365 Copilot) that helps Security Architects, PMs, and CISOs keep a Jira backlog accurate in natural language.
 
-## Who is it for
-* **Cyber / Technical PMOs and Team Leads**: repeatable backlog digests and reminder drafts without manual chasing.
-* **Security Architects and CISOs**: instant visibility into overdue, blocked, and stale items.
-* **Copilot Studio Builders**: a clean HTTP bridge and Parent/Child instruction blueprint backed by deterministic logic.
+Instead of manual status chasing and sporadic ticket edits, users converse with the agent to inspect overdue/blocked items, request updates for a single issue or the entire active backlog, review AI-suggested deltas highlighted inside an editable Adaptive Card, and rely on a mandatory **read-back verification (`GET verify`)** before any write is reported as successful. A zero-dependency Python stdlib engine accompanies the blueprint as a local/HTTP bridge (`/health`, `/digest`, `/overdue`) and offline test harness.
 
-## Architecture
-The system separates **Mind** (conversational orchestration), **Arm** (deterministic rules, HTTP endpoints, and verified Jira writes), and **Data** (JSON/CSV snapshots and Jira Cloud REST API v3). See the Mermaid diagram in the Italian section above and [`docs/architecture.md`](docs/architecture.md).
+## Screenshots: Copilot Studio Chatbot & Power Automate
 
-## Installation
-Python standard library only (>= 3.9); no third-party packages or virtualenv needed:
-```bash
-git clone <repo-url> cyber-pmo-agent && cd cyber-pmo-agent
-export PYTHONPATH=src
-python3 -m cyber_pmo_agent digest examples/sample_issues.json
-```
+> **Transparency note:** these screenshots are **clean, anonymized UI reconstructions** modeled faithfully on the PoC Copilot Studio / Teams Adaptive Card / Power Automate architecture using strictly synthetic data from [`examples/sample_issues.json`](examples/sample_issues.json). No real company logos, people, internal URLs, tenant IDs, or ticket keys are shown.
 
-## Usage
-```bash
-# Offline JSON/CSV analysis (--no-ai is the default)
-PYTHONPATH=src python3 -m cyber_pmo_agent digest examples/sample_issues.json
-PYTHONPATH=src python3 -m cyber_pmo_agent reminders examples/sample_issues.json
-PYTHONPATH=src python3 -m cyber_pmo_agent analyze examples/sample_issues.json --format md --output report.md
-PYTHONPATH=src python3 -m cyber_pmo_agent propose examples/sample_issues.json
+1. **Copilot Chat — Backlog Digest (read-only natural-language query)** — [`docs/img/01-copilot-chat-digest.png`](docs/img/01-copilot-chat-digest.png)
+2. **Copilot Chat — Editable Approval Card & Anti-Duplicate Guard** — [`docs/img/02-copilot-chat-reminder-approval.png`](docs/img/02-copilot-chat-reminder-approval.png)
+3. **Copilot Studio — Parent / Child Orchestration & Tools** — [`docs/img/03-copilot-studio-parent-child.png`](docs/img/03-copilot-studio-parent-child.png)
+4. **Power Automate — `single json` Flow Designer & 4-Flow Solution** — [`docs/img/04-power-automate-flows.png`](docs/img/04-power-automate-flows.png)
 
-# HTTP bridge for Copilot Studio (/health, /digest, /overdue)
-PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
+![Copilot Studio — Parent/Child](docs/img/03-copilot-studio-parent-child.png)
 
-# Live Jira Cloud REST API v3 (env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN)
-PYTHONPATH=src python3 -m cyber_pmo_agent jira-fields
-PYTHONPATH=src python3 -m cyber_pmo_agent analyze --jira --jql "project = SEC AND statusCategory != Done"
-PYTHONPATH=src python3 -m cyber_pmo_agent propose --jira --jql "project = SEC" --apply
-```
-Optional AI summary layer: pass `--ai` with `LLM_API_BASE`, `LLM_API_KEY`, and optional `LLM_MODEL` to add an executive summary without altering deterministic findings.
+![Power Automate — Flow Designer](docs/img/04-power-automate-flows.png)
 
-## Examples and screenshots
-Real command outputs against synthetic sample issues (`examples/sample_issues.json`) are shown in [`docs/img/`](docs/img/) (`01-digest.png`, `02-reminders.png`, `03-server-overdue.png`, `04-report-rendered.png`, `05-tests.png`).
+## Mind, Arm & Data Architecture
+* **Mind** (Copilot Studio **Parent Orchestrator** + hidden **Child Worker**): conversational intent routing, M365 evidence lookup (Outlook -> Teams -> SharePoint), ADF parsing, and structured delta proposals.
+* **Arm** (Power Automate + deterministic Python/REST engine): editable Teams Adaptive Cards (`P1D`), Jira Cloud REST API v3 writes, **Never Trust, Verify** read-back check, and immediate Excel upsert.
+* **Data** (Jira Cloud + SharePoint Excel / JSON / CSV snapshots): Jira stays the authoritative system of record; indexed snapshots serve agent lookups and batch queues.
 
-![report-rendered](docs/img/04-report-rendered.png)
+See the Mermaid diagram in the Italian section above and [`docs/architecture.md`](docs/architecture.md).
+
+## Parent / Child & 4 Power Automate Flows
+* **In-chat Parent / Child pattern**: keeps sequential bulk orchestration inside Copilot Studio rather than looping via Power Automate "run agent and wait" actions, preventing session timeouts and unnecessary orchestration credit consumption.
+* **4 flows in a single solution**:
+  1. **`single json`** — write engine (`single` inline confirm skips card; `batch` replies `"card sent"` early and posts editable `P1D` card), writes Jira REST v3, runs `GET verify`, then invokes Flow 2.
+  2. **`update single row`** *(child flow)* — upserts the updated issue into `indexed` and `opened` Excel files, removing rows transitioned to `Done` or `Canceled`.
+  3. **`export v2 (full)`** *(nightly)* — paginated Jira REST snapshot of all issues with ADF JSON.
+  4. **`export v2 (active only)`** *(nightly)* — JQL `status != Done/Canceled` feeding the active bulk queue.
 
 ## Copilot Studio integration
-See [`docs/copilot-studio/`](docs/copilot-studio/README.md) for Parent/Child system instructions, topic routing, `/digest` and `/overdue` connector actions, and synthetic multi-turn conversation examples.
+See [`docs/copilot-studio/`](docs/copilot-studio/README.md) for reusable Parent/Child system instructions, topic routing, HTTP action specs (`/digest`, `/overdue`), and synthetic multi-turn dialogues.
+
+## Python / CLI Engine (generic bridge)
+Python standard library only (>= 3.9):
+```bash
+PYTHONPATH=src python3 -m cyber_pmo_agent digest examples/sample_issues.json
+PYTHONPATH=src python3 -m cyber_pmo_agent reminders examples/sample_issues.json
+PYTHONPATH=src python3 -m cyber_pmo_agent propose examples/sample_issues.json
+PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
+```
+Full CLI flags, live Jira Cloud REST API v3 usage, optional OpenAI-compatible summary layer (`--ai`, `--no-ai` default), and **CLI/test screenshots** live in [`docs/cli.md`](docs/cli.md).
+
+## Safety, dry-run & Never Trust, Verify
+* **Dry-run by default**: reads and proposals never mutate Jira; explicit human approval (`confirm` / Teams card **Approve**) or `--jira --apply` is required.
+* **Never Trust, Verify**: post-write `GET` read-back validates proposed fields and sets `verified: true` only on match. Batch mode distinguishes `"card sent"` from `"updated"`.
+* **Idempotency**: embeds `cyber-pmo-ref: <KEY>` and skips repeat reminders automatically.
+* **No hardcoded secrets**: tokens and API keys come strictly from environment variables / connection references.
 
 ## Proposed extensions
-Beyond the core workflow (Parent/Child orchestration for Jira deadlines, duplicate protection, dry-run/confirmation, and post-write verification), this repository includes the following small **proposed extensions**:
-* **Stdlib HTTP `serve` mode** (`/digest`, `/overdue`, `/health`) callable directly by Copilot Studio.
-* **Unified JSON/CSV loader & snapshot upsert** for zero-dependency offline execution and testing.
-* **Optional AI summary layer (`--ai`, `--no-ai` default)** over OpenAI-compatible endpoints.
-* **Configurable `field_mapping` + `jira-fields`** to adapt custom fields across Jira Cloud instances.
-
-## Safety, dry-run, and verification
-* **Dry-run by default**: no writes occur unless both `--jira` and `--apply` are explicitly passed.
-* **Never Trust, Verify**: after writes, the Jira client re-reads the issue and comments via `GET` and returns `verified: true` only when every proposed change matches.
-* **Idempotency**: embeds `cyber-pmo-ref: <KEY>` and skips duplicate reminders automatically.
-* **No hardcoded secrets**: credentials and API tokens come strictly from environment variables.
-
-## What it demonstrates
-Multi-agent Parent/Child orchestration design, Jira Cloud REST API v3 integration (JQL enhanced search with `nextPageToken`, ADF v1 parsing/building, field inspection), operational safety patterns (dry-run, idempotency, verify-after-write), stdlib HTTP serving for Copilot Studio, and offline mocked unit tests.
+Beyond the core Parent/Child + approval + verify workflow: stdlib HTTP `serve` mode (`/health`, `/digest`, `/overdue`), unified JSON/CSV loader + snapshot upsert, optional AI summary layer (`--ai`, `--no-ai` default), and configurable `field_mapping` + `jira-fields`.
 
 ## Repo layout
 See the tree in the Italian section. Run tests with:
@@ -236,13 +199,14 @@ See the tree in the Italian section. Run tests with:
 ```
 
 ## Public sources and disclaimer
-* Jira Cloud REST API v3: https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 * Microsoft Copilot Studio: https://learn.microsoft.com/en-us/microsoft-copilot-studio/
+* Power Automate & Adaptive Cards: https://learn.microsoft.com/en-us/power-automate/
+* Jira Cloud REST API v3: https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 
-**Disclaimer**: Personal portfolio project written from scratch from public documentation. Not affiliated with, endorsed by, or sponsored by Atlassian or Microsoft. All sample issues and screenshots use completely fictional data.
+**Disclaimer**: Personal portfolio project built from scratch based on public documentation and architectural patterns. Not affiliated with, endorsed by, or sponsored by Microsoft or Atlassian. All sample data, ticket keys, flows, and UI screenshots are completely fictional and anonymized.
 
 ## License
 MIT (see [`LICENSE`](LICENSE)).
 
 ## Contact
-For further information, please reach out by email.
+Email: [luigidm91@gmail.com](mailto:luigidm91@gmail.com)
