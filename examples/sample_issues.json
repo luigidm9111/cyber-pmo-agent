@@ -1,0 +1,137 @@
+{
+  "reference_date": "2026-10-15",
+  "issues": [
+    {
+      "key": "SEC-101",
+      "summary": "Finalize SSO SAML integration for partner portal",
+      "project": "SEC",
+      "status": "In Progress",
+      "priority": "Critical",
+      "assignee": "Alice",
+      "reporter": "PMO-Lead",
+      "due_date": "2026-10-08",
+      "updated": "2026-10-02T09:30:00+00:00",
+      "progress_pct": 65,
+      "waiting_for": "IdP metadata from Identity team",
+      "blocked_by": ["SEC-098"],
+      "labels": ["iam", "sso"],
+      "description": "Configure SAML 2.0 assertion signing and role mapping for the external partner gateway.",
+      "comments": [
+        {
+          "author": "Alice",
+          "created": "2026-10-02T09:30:00+00:00",
+          "body": "Waiting on signed metadata XML before staging rollout."
+        }
+      ]
+    },
+    {
+      "key": "SEC-102",
+      "summary": "Rotate legacy API keys for telemetry collector",
+      "project": "SEC",
+      "status": "To Do",
+      "priority": "High",
+      "assignee": "Bob",
+      "reporter": "CISO-Office",
+      "due_date": "2026-10-17",
+      "updated": "2026-10-12T14:00:00+00:00",
+      "progress_pct": 20,
+      "waiting_for": "",
+      "blocked_by": [],
+      "labels": ["secrets", "hygiene"],
+      "description": "",
+      "comments": []
+    },
+    {
+      "key": "SEC-103",
+      "summary": "Review container image signing policy in CI",
+      "project": "SEC",
+      "status": "Waiting",
+      "priority": "Medium",
+      "assignee": "Clara",
+      "reporter": "Platform-Sec",
+      "due_date": "2026-10-25",
+      "updated": "2026-09-20T11:15:00+00:00",
+      "progress_pct": 40,
+      "waiting_for": "Platform team sign-off on cosign verification",
+      "blocked_by": [],
+      "labels": ["containers", "ci"],
+      "description": "Enforce image signature verification before deployment to production clusters.",
+      "comments": [
+        {
+          "author": "Clara",
+          "created": "2026-09-20T11:15:00+00:00",
+          "body": "Shared verification policy draft; awaiting feedback."
+        }
+      ]
+    },
+    {
+      "key": "SEC-104",
+      "summary": "Validate WAF rate-limiting thresholds on public API",
+      "project": "SEC",
+      "status": "In Progress",
+      "priority": "High",
+      "assignee": "Unassigned",
+      "reporter": "AppSec",
+      "due_date": "2026-10-10",
+      "updated": "2026-10-01T16:45:00+00:00",
+      "progress_pct": 10,
+      "waiting_for": "",
+      "blocked_by": [],
+      "labels": ["waf", "edge"],
+      "description": "",
+      "comments": [
+        {
+          "author": "PMO-Bot",
+          "created": "2026-10-14T08:00:00+00:00",
+          "body": "Automated reminder sent. cyber-pmo-ref: SEC-104"
+        }
+      ]
+    },
+    {
+      "key": "SEC-105",
+      "summary": "Publish quarterly vulnerability remediation SLA report",
+      "project": "SEC",
+      "status": "In Progress",
+      "priority": "Low",
+      "assignee": "David",
+      "reporter": "PMO-Lead",
+      "due_date": "2026-10-30",
+      "updated": "2026-10-14T10:00:00+00:00",
+      "progress_pct": 85,
+      "waiting_for": "",
+      "blocked_by": [],
+      "labels": ["reporting"],
+      "description": "Compile Q3 remediation metrics across all engineering squads.",
+      "comments": [
+        {
+          "author": "David",
+          "created": "2026-10-14T10:00:00+00:00",
+          "body": "Draft metrics reviewed; final table almost ready."
+        }
+      ]
+    },
+    {
+      "key": "SEC-106",
+      "summary": "Decommission deprecated TLS 1.1 ingress listener",
+      "project": "SEC",
+      "status": "Done",
+      "priority": "Medium",
+      "assignee": "Alice",
+      "reporter": "NetSec",
+      "due_date": "2026-10-05",
+      "updated": "2026-10-04T17:00:00+00:00",
+      "progress_pct": 100,
+      "waiting_for": "",
+      "blocked_by": [],
+      "labels": ["tls"],
+      "description": "Removed TLS 1.0/1.1 ciphers from edge ingress.",
+      "comments": [
+        {
+          "author": "Alice",
+          "created": "2026-10-04T17:00:00+00:00",
+          "body": "Verified via external TLS scan."
+        }
+      ]
+    }
+  ]
+}
