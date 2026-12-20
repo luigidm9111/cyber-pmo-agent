@@ -1,6 +1,6 @@
 # cyber-pmo-agent
 
-![python](https://img.shields.io/badge/python-3.9%2B-blue) ![copilot-studio](https://img.shields.io/badge/Microsoft-Copilot%20Studio-5B5FC7) ![power-automate](https://img.shields.io/badge/Power%20Automate-4%20Flows-0F6CBD) ![deps](https://img.shields.io/badge/dependencies-stdlib%20only-green) ![tests](https://img.shields.io/badge/tests-18%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![python](https://img.shields.io/badge/python-3.9%2B-blue) ![copilot-studio](https://img.shields.io/badge/Microsoft-Copilot%20Studio-5B5FC7) ![power-automate](https://img.shields.io/badge/Power%20Automate-4%20Flows-0F6CBD) ![deps](https://img.shields.io/badge/dependencies-stdlib%20only-green) ![tests](https://img.shields.io/badge/tests-20%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 **Lingua / Language:** [Italiano](#italiano) · [English](#english)
 
@@ -65,7 +65,7 @@ flowchart LR
 ## Parent / Child e 4 flussi Power Automate
 * **Pattern Parent / Child in-chat**: spostare l'orchestrazione batch dal flusso Power Automate a un sub-agente *connected* riduce i timeout di sessione ed evita consumo extra di crediti di orchestrazione. Il Parent itera le chiavi aperte in sequenza e delega una sola issue alla volta al Child nascosto.
 * **4 flussi nella stessa Solution**:
-  1. **`single json`** *(cuore scrittura)* — gestisce ramo `single` (skip card) o `batch` (Adaptive Card `P1D`), esegue PATCH/POST/PUT e transizioni Jira, esegue `GET verify` confrontando solo i campi proposti e chiama il flusso 2.
+  1. **`single json`** *(cuore scrittura, blueprint)* — gestisce ramo `single` (skip card) o `batch` (Adaptive Card `P1D`), esegue PATCH/POST/PUT e transizioni Jira nel mockup, esegue `GET verify` e chiama il flusso 2. *(Nota: `jira_client.py` usa `PUT /rest/api/3/issue/{key}` + `POST .../comment` e **non** implementa `POST transition` mostrato nel mockup Power Automate.)*
   2. **`update single row`** *(child flow)* — aggiorna in tempo reale riga per chiave su `indexed` e `opened`; se lo stato diventa `Done` o `Canceled`, rimuove la riga da `opened`.
   3. **`export v2 (full)`** *(schedulato notturno)* — query Jira REST paginata per ricostruire lo storico completo con ADF JSON.
   4. **`export v2 (active only)`** *(schedulato notturno)* — JQL `status != Done/Canceled` per rigenerare la coda attiva del comando batch.
@@ -81,7 +81,7 @@ La cartella [`docs/copilot-studio/`](docs/copilot-studio/README.md) contiene il 
 Zero dipendenze esterne (solo libreria standard Python >= 3.9):
 
 ```bash
-git clone <url-del-repo> cyber-pmo-agent && cd cyber-pmo-agent
+git clone https://github.com/luigidm9111/cyber-pmo-agent cyber-pmo-agent && cd cyber-pmo-agent
 
 # Analisi offline (digest, reminder anti-duplicato, proposte dry-run)
 PYTHONPATH=src python3 -m cyber_pmo_agent digest examples/sample_issues.json
@@ -89,10 +89,13 @@ PYTHONPATH=src python3 -m cyber_pmo_agent reminders examples/sample_issues.json
 PYTHONPATH=src python3 -m cyber_pmo_agent propose examples/sample_issues.json
 
 # Server HTTP collegabile a Copilot Studio (/health, /digest, /overdue)
+export PMO_API_KEY="optional-shared-secret"   # optional; enables X-API-Key (constant-time)
 PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
 ```
 
-Modalità live Jira Cloud REST API v3, mapping campi personalizzati (`jira-fields`), layer AI opzionale (`--ai`, default `--no-ai`) e **screenshot tecnici della CLI/test** sono documentati nell'appendice [`docs/cli.md`](docs/cli.md).
+> *Avviso di sicurezza:* `serve` è una **local demo / put behind TLS + auth proxy** (`PMO_API_KEY` attiva `X-API-Key` con `hmac.compare_digest` e `MAX_BODY = 256 KiB`, risposta `401`/`413`).
+
+Modalità Jira Cloud REST API v3 (**non testata su un tenant Jira Cloud reale**), mapping campi personalizzati (`jira-fields`), layer AI opzionale (`--ai`, default `--no-ai`) e **screenshot tecnici della CLI/test** sono documentati nell'appendice [`docs/cli.md`](docs/cli.md).
 
 ## Sicurezza, dry-run e Never Trust, Verify
 * **Dry-run predefinito**: `analyze`, `digest`, `reminders` e `propose` non effettuano alcuna scrittura; via CLI occorre passare esplicitamente `--jira --apply`, via chatbot serve conferma umana inline o clic **Approve** sulla card.
@@ -113,16 +116,16 @@ src/cyber_pmo_agent/  __init__.py  __main__.py  models.py  loader.py  analyzer.p
                       jira_client.py  llm.py  report.py  server.py  cli.py
 examples/             sample_issues.json  sample_issues.csv
 docs/                 architecture.md  cli.md  copilot-studio/*.md  img/*.png
-tests/                test_all.py
+tests/                __init__.py  test_all.py
 ```
-Esecuzione test: `/usr/bin/python3 -I -m unittest discover -s tests -v`
+Esecuzione test: `/usr/bin/python3 -I -m unittest discover -v`
 
 ## Fonti pubbliche e disclaimer
 * Microsoft Copilot Studio documentation: https://learn.microsoft.com/en-us/microsoft-copilot-studio/
 * Power Automate & Adaptive Cards: https://learn.microsoft.com/en-us/power-automate/
 * Jira Cloud REST API v3: https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 
-**Disclaimer**: progetto personale di portfolio scritto da zero sulla base di documentazione pubblica ed esperienza architetturale. Non è affiliato, sponsorizzato né approvato da Microsoft (Copilot Studio / Power Automate / Teams) o Atlassian (Jira). Tutte le schermate, ticket, nomi, tenant e flussi visualizzati sono interamente fittizi e anonimizzati.
+**Disclaimer**: progetto personale di portfolio scritto da zero sulla base di documentazione pubblica ed esperienza architetturale. Non è affiliato, sponsorizzato né approvato da Microsoft (Copilot Studio / Power Automate / Teams) o Atlassian (Jira). **Non testato su un tenant Jira Cloud reale** (*not tested against a live Jira Cloud tenant*). Il client `jira_client.py` usa `PUT /rest/api/3/issue/{key}` e `POST .../comment` e non implementa `POST transition` mostrato nel mockup Power Automate. Tutte le schermate, ticket, nomi, tenant e flussi visualizzati sono interamente fittizi e anonimizzati.
 
 ## Licenza
 MIT (vedi [`LICENSE`](LICENSE)).
@@ -146,12 +149,19 @@ Instead of manual status chasing and sporadic ticket edits, users converse with 
 
 > **Transparency note:** these screenshots are **clean, anonymized UI reconstructions** modeled faithfully on the PoC Copilot Studio / Teams Adaptive Card / Power Automate architecture using strictly synthetic data from [`examples/sample_issues.json`](examples/sample_issues.json). No real company logos, people, internal URLs, tenant IDs, or ticket keys are shown.
 
-1. **Copilot Chat — Backlog Digest (read-only natural-language query)** — [`docs/img/01-copilot-chat-digest.png`](docs/img/01-copilot-chat-digest.png)
-2. **Copilot Chat — Editable Approval Card & Anti-Duplicate Guard** — [`docs/img/02-copilot-chat-reminder-approval.png`](docs/img/02-copilot-chat-reminder-approval.png)
-3. **Copilot Studio — Parent / Child Orchestration & Tools** — [`docs/img/03-copilot-studio-parent-child.png`](docs/img/03-copilot-studio-parent-child.png)
-4. **Power Automate — `single json` Flow Designer & 4-Flow Solution** — [`docs/img/04-power-automate-flows.png`](docs/img/04-power-automate-flows.png)
+### 1. Copilot Chat — Backlog Digest (read-only natural-language query)
+![Copilot Chat — Backlog Digest](docs/img/01-copilot-chat-digest.png)
+
+### 2. Copilot Chat — Editable Approval Card & Anti-Duplicate Guard
+![Copilot Chat — Editable Approval Card](docs/img/02-copilot-chat-reminder-approval.png)
+
+### 3. Copilot Studio — Parent / Child Orchestration & Tools
+*Note: `GPT-5 / Opus` in the reasoning-model box illustrates Copilot Studio's configurable multi-model selector.*
 
 ![Copilot Studio — Parent/Child](docs/img/03-copilot-studio-parent-child.png)
+
+### 4. Power Automate — `single json` Flow Designer & 4-Flow Solution
+*Note: Step 5 in this mockup mentions `POST transition`; `jira_client.py` uses `PUT /rest/api/3/issue/{key}` + `POST .../comment` and does not implement `POST transition`. Step 8 returns `{ "verified": true, "written": true, "excelUpdated": true }`.*
 
 ![Power Automate — Flow Designer](docs/img/04-power-automate-flows.png)
 
@@ -165,7 +175,7 @@ See the Mermaid diagram in the Italian section above and [`docs/architecture.md`
 ## Parent / Child & 4 Power Automate Flows
 * **In-chat Parent / Child pattern**: keeps sequential bulk orchestration inside Copilot Studio rather than looping via Power Automate "run agent and wait" actions, preventing session timeouts and unnecessary orchestration credit consumption.
 * **4 flows in a single solution**:
-  1. **`single json`** — write engine (`single` inline confirm skips card; `batch` replies `"card sent"` early and posts editable `P1D` card), writes Jira REST v3, runs `GET verify`, then invokes Flow 2.
+  1. **`single json`** — write engine blueprint (`single` inline confirm skips card; `batch` replies `"card sent"` early and posts editable `P1D` card), writes Jira REST v3, runs `GET verify`, then invokes Flow 2. *(Python client `jira_client.py` uses `PUT /rest/api/3/issue/{key}` + `POST .../comment` and does **not** implement `POST transition` shown in the Power Automate mockup.)*
   2. **`update single row`** *(child flow)* — upserts the updated issue into `indexed` and `opened` Excel files, removing rows transitioned to `Done` or `Canceled`.
   3. **`export v2 (full)`** *(nightly)* — paginated Jira REST snapshot of all issues with ADF JSON.
   4. **`export v2 (active only)`** *(nightly)* — JQL `status != Done/Canceled` feeding the active bulk queue.
@@ -179,9 +189,12 @@ Python standard library only (>= 3.9):
 PYTHONPATH=src python3 -m cyber_pmo_agent digest examples/sample_issues.json
 PYTHONPATH=src python3 -m cyber_pmo_agent reminders examples/sample_issues.json
 PYTHONPATH=src python3 -m cyber_pmo_agent propose examples/sample_issues.json
+export PMO_API_KEY="optional-shared-secret"   # optional; enables X-API-Key (constant-time)
 PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
 ```
-Full CLI flags, live Jira Cloud REST API v3 usage, optional OpenAI-compatible summary layer (`--ai`, `--no-ai` default), and **CLI/test screenshots** live in [`docs/cli.md`](docs/cli.md).
+> *Security notice:* `serve` is a **local demo / put behind TLS + auth proxy** (`PMO_API_KEY` enables constant-time `X-API-Key` auth via `hmac.compare_digest` and `MAX_BODY = 256 KiB`, returning `401`/`413`).
+
+Full CLI flags, Jira Cloud REST API v3 usage (**not tested against a live Jira Cloud tenant**), optional OpenAI-compatible summary layer (`--ai`, `--no-ai` default), and **CLI/test screenshots** live in [`docs/cli.md`](docs/cli.md).
 
 ## Safety, dry-run & Never Trust, Verify
 * **Dry-run by default**: reads and proposals never mutate Jira; explicit human approval (`confirm` / Teams card **Approve**) or `--jira --apply` is required.
@@ -195,7 +208,7 @@ Beyond the core Parent/Child + approval + verify workflow: stdlib HTTP `serve` m
 ## Repo layout
 See the tree in the Italian section. Run tests with:
 ```bash
-/usr/bin/python3 -I -m unittest discover -s tests -v
+/usr/bin/python3 -I -m unittest discover -v
 ```
 
 ## Public sources and disclaimer
@@ -203,7 +216,7 @@ See the tree in the Italian section. Run tests with:
 * Power Automate & Adaptive Cards: https://learn.microsoft.com/en-us/power-automate/
 * Jira Cloud REST API v3: https://developer.atlassian.com/cloud/jira/platform/rest/v3/
 
-**Disclaimer**: Personal portfolio project built from scratch based on public documentation and architectural patterns. Not affiliated with, endorsed by, or sponsored by Microsoft or Atlassian. All sample data, ticket keys, flows, and UI screenshots are completely fictional and anonymized.
+**Disclaimer**: Personal portfolio project built from scratch based on public documentation and architectural patterns. Not affiliated with, endorsed by, or sponsored by Microsoft or Atlassian. **Not tested against a live Jira Cloud tenant.** The Python client `jira_client.py` uses `PUT /rest/api/3/issue/{key}` and `POST .../comment` and does not implement `POST transition` shown in the Power Automate mockup. All sample data, ticket keys, flows, and UI screenshots are completely fictional and anonymized.
 
 ## License
 MIT (see [`LICENSE`](LICENSE)).

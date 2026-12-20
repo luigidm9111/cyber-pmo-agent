@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -125,8 +126,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "serve":
-        srv = create_server(args.source, host=args.host, port=args.port)
-        print(f"Serving cyber-pmo-agent on http://{args.host}:{args.port} (source={args.source})")
+        api_key = os.environ.get("PMO_API_KEY") or None
+        srv = create_server(args.source, host=args.host, port=args.port, api_key=api_key)
+        auth_state = "enabled (X-API-Key via PMO_API_KEY)" if api_key else "disabled (local demo only)"
+        print(f"Serving cyber-pmo-agent on http://{args.host}:{args.port} (source={args.source}, auth={auth_state})")
+        if not api_key and args.host not in {"127.0.0.1", "localhost", "::1"}:
+            print("[warn] Non-loopback bind without PMO_API_KEY: put behind TLS + auth proxy.", file=sys.stderr)
         try:
             srv.serve_forever()
         except KeyboardInterrupt:

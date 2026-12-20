@@ -1,8 +1,11 @@
 # HTTP & Connector Actions
 
-Start the local or internal bridge server:
+Start the local demo bridge server (optional `X-API-Key` via `PMO_API_KEY`; `MAX_BODY = 256 KiB`, returns `401`/`413`):
+
+> **Security notice:** `serve` is a **local demo / put behind TLS + auth proxy** before any non-loopback exposure.
 
 ```bash
+export PMO_API_KEY="replace-with-random-shared-secret"   # optional for local demo
 PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --host 127.0.0.1 --port 8080
 ```
 
@@ -43,3 +46,5 @@ PYTHONPATH=src python3 -m cyber_pmo_agent serve examples/sample_issues.json --ho
 1. **Guard**: Confirm user approved the proposal and `cyber-pmo-ref: <KEY>` is absent.
 2. **Write**: `PUT /rest/api/3/issue/{issueIdOrKey}` and/or `POST /rest/api/3/issue/{issueIdOrKey}/comment` (ADF v1).
 3. **Verify**: `GET /rest/api/3/issue/{issueIdOrKey}` + `GET /rest/api/3/issue/{issueIdOrKey}/comment`. Return `verified: true` only if all proposed values match on read-back.
+
+> **Implementation note & disclaimer:** `jira_client.py` uses `PUT /rest/api/3/issue/{issueIdOrKey}` and `POST /rest/api/3/issue/{issueIdOrKey}/comment`. It does **not** implement `POST .../transitions` shown conceptually in the Power Automate mockup (`docs/img/04-power-automate-flows.png`). This client is **not tested against a live Jira Cloud tenant**.

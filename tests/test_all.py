@@ -3,6 +3,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from unittest.mock import patch
@@ -300,6 +301,50 @@ class TestCyberPmoAgent(unittest.TestCase):
         with self.assertRaises(SystemExit):
             cli_main(["propose", str(ROOT / "examples" / "sample_issues.json"), "--apply"])
 
+
+
+    def test_19_http_server_api_key_auth(self):
+        srv = create_server(ROOT / "examples" / "sample_issues.json", host="127.0.0.1", port=0, api_key="secret-demo-key")
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as r:
+                self.assertEqual(r.status, 200)
+            for hdrs in ({}, {"X-API-Key": "wrong"}):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}/digest", headers=hdrs)
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req, timeout=5)
+                self.assertEqual(ctx.exception.code, 401)
+                ctx.exception.close()
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/digest", headers={"X-API-Key": "secret-demo-key"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+                self.assertEqual(json.loads(r.read().decode("utf-8"))["overdue_count"], 2)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_20_http_server_rejects_oversized_body(self):
+        from cyber_pmo_agent.server import MAX_BODY
+        srv = create_server(ROOT / "examples" / "sample_issues.json", host="127.0.0.1", port=0, api_key="")
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/overdue",
+                data=b"{" + b"a" * (MAX_BODY + 1) + b"}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req, timeout=5)
+            self.assertEqual(ctx.exception.code, 413)
+            ctx.exception.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 if __name__ == "__main__":
     unittest.main()
